@@ -45,31 +45,36 @@ export const LOG_INTERVAL_MS = MINUTE;
 // longest run of missing samples that the chart draws across
 const MAX_BRIDGED_GAP_MS = 15 * MINUTE;
 
+// time between two samples of a range
+export const sampleInterval = (range: HistoryRange): number => Math.round(range.durationMs / range.points);
+
 /*
  * Split samples into the runs of values that the chart draws as one line.
  * PCP cannot interpolate across the end of one pmlogger archive and the start
  * of the next, such as when pmlogger_daily restarts pmlogger every night, so
  * a sample or two there has no value. Draw across such short gaps (a single
  * missing sample, or up to MAX_BRIDGED_GAP_MS) and split the line at longer
- * ones, when nothing was recorded.
+ * ones, when nothing was recorded. Look at the time between two values, not at
+ * the samples without one: when an archive is missing (or could not be read),
+ * the metrics channel goes on with the next one, so there is no sample at all
+ * for the time it covered.
  */
-export const lineSegments = (samples: HistorySample[]): HistorySample[][] => {
+export const lineSegments = (samples: HistorySample[], interval: number): HistorySample[][] => {
+    // the next archive starts some seconds after the previous one ends, so a
+    // single missing sample there is a bit longer than two intervals
+    const maxGap = Math.max(MAX_BRIDGED_GAP_MS, 2 * interval) + interval / 2;
     const segments: HistorySample[][] = [];
     let segment: HistorySample[] = [];
-    let missing = 0;
 
     for (const sample of samples) {
-        if (sample.v === null) {
-            missing++;
+        if (sample.v === null)
             continue;
-        }
         const last = segment[segment.length - 1];
-        if (last && missing > 1 && sample.t - last.t > MAX_BRIDGED_GAP_MS) {
+        if (last && sample.t - last.t > maxGap) {
             segments.push(segment);
             segment = [];
         }
         segment.push(sample);
-        missing = 0;
     }
     if (segment.length > 0)
         segments.push(segment);
@@ -423,7 +428,7 @@ export const metricsDecoder = (metric: HistoryMetric, interval: number) => {
  */
 export const loadHistory = async (metric: HistoryMetric, range: HistoryRange): Promise<HistorySample[]> => {
     const start = Date.now() - range.durationMs;
-    const interval = Math.round(range.durationMs / range.points);
+    const interval = sampleInterval(range);
 
     const dir = (await cockpit.script(PREPARE_ARCHIVES_SCRIPT, [metric.name, String(Math.floor(start / 1000))],
                                       { err: "message" })).trim();
