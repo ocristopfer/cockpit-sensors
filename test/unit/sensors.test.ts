@@ -218,7 +218,7 @@ QUnit.module("history", () => {
         const series = (step: number, count: number, missing: number[]) =>
             Array.from({ length: count }, (_, i) => ({ t: i * step * min, v: missing.includes(i) ? null : i }));
         const lengths = (step: number, count: number, missing: number[]) =>
-            lineSegments(series(step, count, missing)).map(s => s.length);
+            lineSegments(series(step, count, missing), step * min).map(s => s.length);
 
         assert.deepEqual(lengths(5, 6, []), [6]);
         assert.deepEqual(lengths(5, 6, [2, 3]), [4], "24h: a 15-minute gap at an archive boundary is drawn across");
@@ -226,7 +226,21 @@ QUnit.module("history", () => {
         assert.deepEqual(lengths(5, 8, [2, 3, 4]), [2, 3], "a 20-minute gap splits the line");
         assert.deepEqual(lengths(30, 6, [2, 3]), [2, 2], "7d: two missing samples split the line");
         assert.deepEqual(lengths(5, 6, [0, 1, 5]), [3], "missing samples at the ends are dropped");
-        assert.deepEqual(lineSegments([{ t: 0, v: null }]), []);
+        assert.deepEqual(lineSegments([{ t: 0, v: null }], 5 * min), []);
+
+        // the metrics channel goes on with the next archive: its first sample, some seconds later, has no value
+        const nextArchive = (interval: number, gap: number) => [
+            { t: 0, v: 1 },
+            { t: interval, v: 2 },
+            { t: interval + gap, v: null },
+            { t: 2 * interval + gap, v: 3 },
+        ];
+        assert.deepEqual(lineSegments(nextArchive(30 * min, 30 * min + 18000), 30 * min).map(s => s.length), [3],
+                         "7d: the next archive starting 18 seconds late is drawn across");
+        assert.deepEqual(lineSegments(nextArchive(30 * min, 24 * 60 * min), 30 * min).map(s => s.length), [2, 1],
+                         "7d: a missing archive (a day without samples) splits the line");
+        assert.deepEqual(lineSegments(nextArchive(5 * min, 70 * min), 5 * min).map(s => s.length), [2, 1],
+                         "24h: an hour without samples splits the line");
     });
 
     QUnit.test("historyMetric", assert => {

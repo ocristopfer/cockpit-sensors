@@ -14,7 +14,7 @@ import cockpit from "cockpit";
 import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import * as timeformat from "timeformat";
 
-import { historyRanges, lineSegments, loadHistory, LOG_INTERVAL_MS } from "./history";
+import { historyRanges, lineSegments, loadHistory, LOG_INTERVAL_MS, sampleInterval } from "./history";
 import type { HistoryMetric, HistoryRange, HistorySample, HistoryStatus } from "./history";
 import { formatDisplayValue, toDisplayValue, unitLabel } from "./sensors";
 import { historyCsv } from "./csv";
@@ -56,8 +56,9 @@ const useWidth = (ref: React.RefObject<HTMLDivElement | null>): number => {
     return width;
 };
 
-const LineChart = ({ samples, start, end, thresholds, format, timeFormat }: {
+const LineChart = ({ samples, interval, start, end, thresholds, format, timeFormat }: {
     samples: HistorySample[];
+    interval: number;
     start: number;
     end: number;
     thresholds: Threshold[];
@@ -91,7 +92,7 @@ const LineChart = ({ samples, start, end, thresholds, format, timeFormat }: {
     const y = (v: number) => MARGIN.top + (1 - (v - yMin) / (yMax - yMin)) * plotHeight;
 
     // one line per run of values, split where nothing was recorded
-    const segments = lineSegments(samples).map(segment =>
+    const segments = lineSegments(samples, interval).map(segment =>
         segment.map((sample, i) => `${i ? "L" : "M"}${x(sample.t).toFixed(1)},${y(sample.v as number).toFixed(1)}`).join(""));
 
     const xTicks = [0, 0.25, 0.5, 0.75, 1].map(f => start + f * (end - start));
@@ -299,6 +300,7 @@ export const HistoryPanel = ({ metric, name, categoryKey, fahrenheit, max, crit,
             <>
                 <LineChart
                     samples={display}
+                    interval={sampleInterval(range)}
                     start={timeWindow.start}
                     end={timeWindow.end}
                     thresholds={thresholds}
