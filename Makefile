@@ -29,11 +29,11 @@ all: $(DIST_TEST)
 COCKPIT_REPO_FILES = \
 	pkg/lib \
 	test/common \
-	tools/node-modules \
+	tools/node-archive \
 	$(NULL)
 
 COCKPIT_REPO_URL = https://github.com/cockpit-project/cockpit.git
-COCKPIT_REPO_COMMIT = 155b02902d3872babfcbd3397223049af3a868aa # 374 + 7 commits
+COCKPIT_REPO_COMMIT = 755d9b71e39fdfafa50e6535efe349740dfc5974 # 374 + 8 commits
 
 $(COCKPIT_REPO_FILES): $(COCKPIT_REPO_STAMP)
 COCKPIT_REPO_TREE = '$(strip $(COCKPIT_REPO_COMMIT))^{tree}'
@@ -85,7 +85,7 @@ $(SPEC): packaging/$(SPEC).in $(DIST_TEST)
 	awk -v p="$$provides" '{gsub(/%{VERSION}/, "$(VERSION)"); gsub(/%{NPM_PROVIDES}/, p)}1' $< > $@
 
 packaging/arch/PKGBUILD: packaging/arch/PKGBUILD.in
-	sed 's/VERSION/$(VERSION)/; s/SOURCE/$(TARFILE)/' $< > $@
+	sed 's/VERSION/$(VERSION)/; s/SOURCE/$(TARFILE)/; s/NODE_CACHE/$(NODE_CACHE)/;' $< > $@
 
 $(DIST_TEST): $(NODE_MODULES_TEST) $(COCKPIT_REPO_STAMP) $(shell find src/ -type f) package.json build.js
 	NODE_ENV=$(NODE_ENV) ./build.js
@@ -136,7 +136,7 @@ $(TARFILE): $(DIST_TEST) $(SPEC) packaging/arch/PKGBUILD
 		$(SPEC) packaging/arch/PKGBUILD dist/
 
 $(NODE_CACHE): $(NODE_MODULES_TEST)
-	tools/node-modules runtime-tar $(NODE_CACHE)
+	XZ_OPT=$${XZ_OPT--e} tools/node-archive --check-arch-independent --xz -o '$@'
 
 node-cache: $(NODE_CACHE)
 
