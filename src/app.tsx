@@ -33,7 +33,7 @@ import React, { useCallback, useEffect, useRef, useState } from "react";
 import { enableHistory, getHistoryStatus, needsCockpitPcp, pcpPackages } from "./history";
 import type { HistoryStatus } from "./history";
 import { isNvidiaChip, readNvidiaGpus } from "./nvidia";
-import { page_status } from "notifications";
+import { page_status } from "shell";
 
 import { Overview } from "./Overview";
 import { usePreference } from "./preferences";
@@ -425,10 +425,10 @@ const Application = () => {
 
     useEffect(() => {
         if (criticalCount + warningCount === 0) {
-            page_status.set_own(null);
+            page_status.publish(null);
             return;
         }
-        page_status.set_own({
+        page_status.publish({
             type: criticalCount ? "error" : "warning",
             title: criticalCount
                 ? cockpit.format(cockpit.ngettext("$0 sensor is critical", "$0 sensors are critical", criticalCount), criticalCount)
